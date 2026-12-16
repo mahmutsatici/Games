@@ -10,13 +10,13 @@ import { Sim } from '../src/sim/sim';
 import { LEVELS } from '../src/sim/levels/data';
 import { NO_PERKS, ALL_PERKS, TOWER_KINDS, TowerKind, BranchId, TOWERS, Perks, ENEMIES, EnemyKind, TICK_HZ } from '../src/sim/config';
 import type { LevelDef } from '../src/sim/levels/types';
-import { naiveBot, greedyBot, smartBot, lookaheadBot, Bot } from './bots';
+import { naiveBot, greedyBot, smartBot, lookaheadBot, casualBot, targetLives, Bot } from './bots';
 
 interface Job { lvl: number; bot: string; perks: boolean; seed: number; }
 interface Res extends Job { won: boolean; lives: number; spent: Record<TowerKind, number>; branches: BranchId[]; worstWave: number; worstIdx: number; abilities: number; secs: number; }
 
-const BOTS = ['naive', 'greedy', 'smart', ...TOWER_KINDS.map(k => `only-${k}`)];
-function makeBot(name: string, seed: number): Bot { if (name === 'naive') return naiveBot(seed); if (name === 'greedy') return greedyBot(seed); if (name === 'smart') return lookaheadBot(); return smartBot(name.slice(5) as TowerKind); }
+const BOTS = ['naive', 'greedy', 'casual', 'smart', ...TOWER_KINDS.map(k => `only-${k}`)];
+function makeBot(name: string, seed: number): Bot { if (name === 'naive') return naiveBot(seed); if (name === 'greedy') return greedyBot(seed); if (name === 'casual') return casualBot(seed); if (name === 'smart') return lookaheadBot(); return smartBot(name.slice(5) as TowerKind); }
 
 export function run(j: Job): Res {
   const L = LEVELS[j.lvl - 1], perks = j.perks ? ALL_PERKS() : NO_PERKS;
@@ -104,10 +104,13 @@ function report(R: Res[], bots: string[], perkModes: boolean[], l0: number, l1: 
   const off = false;
   for (let lvl = l0; lvl <= l1; lvl++) {
     const sm = agg(lvl, 'smart', off), smP = agg(lvl, 'smart', true);
+    const cs = agg(lvl, 'casual', off);
     if (sm) { check(sm.win === 1, `L${lvl}: smart win rate ${Math.round(sm.win * 100)}% (needs 100%)`);
-      const [lo, hi] = lvl <= 5 ? [16, 20] : lvl <= 20 ? [10, 16] : [6, 12]; check(sm.lives >= lo && sm.lives <= hi, `L${lvl}: smart lives ${sm.lives.toFixed(1)} outside ${lo}-${hi}`);
-      if (lvl <= 10) check(sm.runs.some(r => r.lives >= 18), `L${lvl}: smart never reaches 3 stars`);
+      if (cs) check(sm.lives >= cs.lives - 1, `L${lvl}: smart lives ${sm.lives.toFixed(1)} below casual ${cs.lives.toFixed(1)}`);
       check(sm.worst <= 0.6 * 20, `L${lvl}: smart loses ${sm.worst.toFixed(1)} lives in wave ${sm.worstIdx}`); }
+    if (cs) { const want = targetLives(lvl); check(cs.win >= 0.9, `L${lvl}: casual win rate ${Math.round(cs.win * 100)}% (needs 90%)`);
+      check(Math.abs(cs.lives - want) <= 3, `L${lvl}: casual lives ${cs.lives.toFixed(1)} vs target ${want.toFixed(1)} (±3)`);
+      if (lvl <= 10) check(!cs.runs.every(r => r.lives >= 18), `L${lvl}: casual always reaches 3 stars`); }
     if (smP && lvl >= 15) check(20 + ALL_PERKS().lives - smP.lives >= 2, `L${lvl}: with all perks smart loses only ${(21 - smP.lives).toFixed(1)} lives`);
     const nv = agg(lvl, 'naive', off); if (nv) { if (lvl <= 3) check(nv.win >= 0.5, `L${lvl}: naive should win (win ${Math.round(nv.win * 100)}%)`); if (lvl >= 6) check(nv.win <= 0.2, `L${lvl}: naive should lose (win ${Math.round(nv.win * 100)}%)`); }
     for (const k of TOWER_KINDS) { const a = agg(lvl, `only-${k}`, off); if (a && lvl > 5) check(a.win <= 0.2, `L${lvl}: only-${k} wins ${Math.round(a.win * 100)}%`); }
@@ -130,7 +133,7 @@ function report(R: Res[], bots: string[], perkModes: boolean[], l0: number, l1: 
   lines.push(`\n### Effective DPS per gold vs intended target (damage towers: sustained DPS on a stream of their target; bubbles: extra HP/s the team removes thanks to the slow; levels 1/2/3)\n`); lines.push('| Tower | target | L1 | L2 | L3 | avg vs mean |'); lines.push('|---|---|---|---|---|---|');
   B.forEach((b, i) => { const dev = avg[i] / mean - 1; lines.push(`| ${b.kind} | ${b.target} | ${b.perGold.map(v => v.toFixed(2)).join(' | ')} | ${dev >= 0 ? '+' : ''}${Math.round(dev * 100)}% |`); check(Math.abs(dev) <= 0.2, `DPS/gold ${b.kind} ${Math.round(dev * 100)}% from the mean`); });
   // smoothness: lives-left curve without big jumps (smart, no perks)
-  let prev: number | null = null; for (let lvl = l0; lvl <= l1; lvl++) { const a = agg(lvl, 'smart', off); if (!a) continue; if (prev !== null && Math.abs(a.lives - prev) > 5) fails.push(`L${lvl}: smart lives jump ${prev.toFixed(1)} → ${a.lives.toFixed(1)}`); prev = a.lives; }
+  let prev: number | null = null; for (let lvl = l0; lvl <= l1; lvl++) { const a = agg(lvl, 'casual', off); if (!a) continue; if (prev !== null && Math.abs(a.lives - prev) > 5) fails.push(`L${lvl}: casual lives jump ${prev.toFixed(1)} → ${a.lives.toFixed(1)}`); prev = a.lives; }
   lines.push(`\n### Targets\n`); lines.push(fails.length ? fails.map(f => `- [ ] ${f}`).join('\n') : '- [x] all targets pass');
   const body = lines.join('\n');
   console.log(body);
