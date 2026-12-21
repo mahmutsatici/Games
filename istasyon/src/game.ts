@@ -4,6 +4,7 @@ import { PLANET_POS } from './background';
 import { Board, CELL } from './board';
 import { drawButtons, hitButton, type CanvasButton } from './buttons';
 import { CONFIG } from './config';
+import { drawContractCard, findDeliverableCell, generateNextContract, getContractProgress } from './contracts';
 import { isDailyClaimable } from './daily';
 import { Drones } from './drone';
 import {
@@ -50,7 +51,7 @@ import { Mascot } from './mascot';
 import { MeteorManager } from './meteor';
 import { drawOnboarding } from './onboarding';
 import { drawPart, familyColor, tierColor } from './parts';
-import { emptyFamilies, emptyParts, newState, type GameState } from './state';
+import { emptyFamilies, emptyParts, initialContracts, newState, type GameState } from './state';
 import {
   FONT_DISPLAY,
   FONT_UI,
@@ -67,6 +68,10 @@ const LEFT_X = CONFIG.LEFT_PANEL_X;
 const LEFT_W = CONFIG.LEFT_PANEL_W;
 const PLANET_PANEL_Y = 340;
 const PLANET_PANEL_H = 232;
+/** Crew contract cards: three stacked under the planet panel in the left column */
+const CONTRACT_Y = 580;
+const CONTRACT_H = 36;
+const CONTRACT_STEP = 40;
 
 export class Game {
   state: GameState;
@@ -603,6 +608,7 @@ export class Game {
     this.state.families[7] = 1;
     this.state.parts[8] = startT;
     this.state.families[8] = 0;
+    this.state.contracts = initialContracts();
     this.board.setState(this.state);
     this.board.setGridLevel(0);
     this.drones.reset();
@@ -644,6 +650,7 @@ export class Game {
     }
 
     this.refreshSim();
+    for (const c of this.state.contracts) if (c.cooldown > 0) c.cooldown = Math.max(0, c.cooldown - dt);
     this.fx.update(dt);
     const prodStep = this.productionPerSecond() * dt;
     this.addEnergy(prodStep);
@@ -707,6 +714,55 @@ export class Game {
     const sc = s.score;
     this.shownScore += (sc - this.shownScore) * Math.min(1, dt * 11);
     if (Math.abs(sc - this.shownScore) < 1) this.shownScore = sc;
+  }
+
+  // ---------- Crew contracts ----------
+  contractProgress(i: number): { progress: number; ready: boolean } {
+    return getContractProgress(
+      this.state.contracts[i],
+      this.state,
+      this.board.activeCells(),
+      this.productionPerSecond(),
+      this.sim.links,
+    );
+  }
+
+  private claimContract(i: number): void {
+    const s = this.state;
+    const c = s.contracts[i];
+    if (!c || !this.contractProgress(i).ready) return;
+    const bx = LEFT_X + LEFT_W / 2;
+    const by = CONTRACT_Y + i * CONTRACT_STEP + CONTRACT_H / 2;
+    if (c.kind === 'deliver') {
+      const cell = findDeliverableCell(s, this.board.activeCells(), c.targetFamily, c.targetTier);
+      if (cell < 0) return;
+      s.parts[cell] = 0;
+      s.families[cell] = 0;
+    }
+    if (c.rewardKind === 'energy') {
+      this.addEnergy(c.rewardValue);
+      this.fx.numberPop(bx, by, `+${formatNumber(c.rewardValue)}`, PALETTE.phosphorAmber, '');
+    } else if (c.rewardKind === 'star') {
+      s.stars += c.rewardValue;
+      this.fx.numberPop(bx, by, `+${c.rewardValue} ★`, PALETTE.phosphorAmber, '');
+    } else {
+      const cell = this.randomEmptyCell();
+      if (cell >= 0) {
+        this.placePart(cell, c.rewardValue, true, c.rewardFamily);
+      } else {
+        // board full: pay the part as energy instead of losing it
+        const e = Math.max(120, Math.round(this.steadyProduction() * 55));
+        this.addEnergy(e);
+        this.fx.numberPop(bx, by, `+${formatNumber(e)}`, PALETTE.phosphorAmber, '');
+      }
+    }
+    this.fx.burst(bx, by, PALETTE.cellLime, 18);
+    sound.playEvent('merchant');
+    this.mascot.trigger('celebrate', 1.6);
+    s.contractsCompleted++;
+    s.contracts[i] = generateNextContract(i, s, this.steadyProduction());
+    this.refreshSim();
+    this.dirty = true;
   }
 
   // ---------- Input ----------
@@ -1083,6 +1139,25 @@ export class Game {
       },
     };
     this.buttons.push(techLaunchBtn);
+
+    // --- Left Panel: 3 CREW CONTRACTS (icon-only objectives; tap a ready one to claim) ---
+    for (let i = 0; i < 3; i++) {
+      this.buttons.push({
+        x: LEFT_X,
+        y: CONTRACT_Y + i * CONTRACT_STEP,
+        w: LEFT_W,
+        h: CONTRACT_H,
+        style: 'panel',
+        visible: () => true,
+        enabled: () => true,
+        glow: () => this.contractProgress(i).ready,
+        onClick: () => this.claimContract(i),
+        draw: (ctx, b) => {
+          const { progress, ready } = this.contractProgress(i);
+          drawContractCard(ctx, b.x, b.y, b.w, b.h, this.state.contracts[i], progress, ready, this.time);
+        },
+      });
+    }
   }
 
   /** Bolt icon + formatted number inside a recessed CRT readout pill. */
@@ -1139,7 +1214,7 @@ export class Game {
     this.drawPlanetDefensePanel(ctx);
 
     // KIBO-7 Maintenance Robot Mascot in bottom-left bay
-    this.mascot.draw(ctx, LEFT_X + LEFT_W / 2, 650);
+    this.mascot.draw(ctx, 282, 672);
 
     // Incoming Asteroids, Boss Cruisers & Defense Lasers
     this.meteor.draw(ctx, this.time);
