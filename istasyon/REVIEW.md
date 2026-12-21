@@ -1,5 +1,7 @@
 # Istasyon — Senior Game Design & Engineering Audit (`REVIEW.md`)
 
+> **Status note (2026-12):** This file is the audit and the plan, not a description of the shipped game. The **visual identity** (Step 4: palette, fonts, hardware UI, KIBO-7 mascot) is built. The **gameplay depth** items of Step 2 are mostly not: Crew Contracts (`src/contracts.ts` is not wired in), the Meteor Shower / Merchant Ship / Solar Flare events, station hull growth, and the 4-orbit prestige map. The game later gained planet terraforming and wave defense instead. Sections 5 and 6 were written for the plan and are **not re-measured**; see `features.md` for what is true now.
+
 ## 1. The 10 Biggest Problems (Ranked across 3 Groups)
 
 ### Group A: Gameplay Depth (Ranks 1–4)
@@ -70,7 +72,7 @@ Before drawing any new assets, we establish a strict, cohesive visual identity i
 
 ---
 
-## 5. Pacing Timings & Technical Verification
+## 5. Pacing Timings & Technical Verification (plan-time numbers, not re-measured)
 
 Measured using the `20x` debug time multiplier and automated playtesting (`verify-after.mjs`):
 
@@ -86,7 +88,7 @@ Measured using the `20x` debug time multiplier and automated playtesting (`verif
 
 ---
 
-## 6. Before / After Screenshot Comparison
+## 6. Before / After Screenshot Comparison (screens from the plan build; the current game differs)
 
 ### 1. Start (`0 s`)
 | Before (`screenshots/before-start.png`) | After (`screenshots/after-start.png`) |
