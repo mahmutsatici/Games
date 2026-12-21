@@ -45,7 +45,7 @@ function teamDps(s: Sim) { let d = 0; for (const t of s.towers) d += s.dps(t as 
 export function potential(s: Sim, t: Fake, k: EnemyKind, team = 0): number {
   const st = s.stats4(t as Tower), E = ENEMIES[k], br = t.branch ? BRANCHES[t.branch] : null;
   if (E.air ? !st.air : !st.ground) return 0;
-  const armor = Math.round(E.armor * (1 + ARMOR_PER_LEVEL * (s.g - 1))), raw = st.ignoreArmor ? st.dmg : Math.max(1, st.dmg - armor), dens = DENS[k];
+  const armor = Math.round(E.armor * (1 + ARMOR_PER_LEVEL * (s.g - 1))), raw = st.ignoreArmor ? st.dmg * (E.air ? TOWERS[t.kind].airFrac ?? 1 : 1) : Math.max(1, st.dmg - armor), dens = DENS[k];
   // overkill: a 55-damage band shot on a 30-HP bunny only counts 30
   const hp = Math.max(1, E.hp * s.hpMult(s.wave)), per = hp / Math.ceil(hp / raw);
   let dps = per * st.rate;
@@ -166,3 +166,23 @@ export function lookaheadBot(only?: TowerKind, width = 3): Bot {
     if (best) { best.apply(s); nextEval = s.tick + 15; } else nextEval = s.tick + 90;
   } };
 }
+
+// ---------------------------------------------------------------- casual: a young player (the calibration target)
+/**
+ * The heuristic smart bot, made human: reacts every 2-4 s (gold sits unspent), 25% of its decisions are random builds or
+ * upgrades instead of the best one, and it uses the abilities only about a third of the time it could.
+ */
+export function casualBot(seed: number): Bot {
+  const r = rng(seed * 31 + 9), inner = smartBot(); let next = 0;
+  return { name: 'casual', decide(s) {
+    if (s.tick < next) return; next = s.tick + 60 + Math.floor(r() * 60);
+    if (r() < 0.35) useAbilities(s);
+    if (r() >= 0.25) { inner.decide(s); return; }
+    const pads = emptyPads(s), k = TOWER_KINDS[Math.floor(r() * TOWER_KINDS.length)];
+    if (pads.length && r() < 0.6) { if (s.gold >= TOWERS[k].cost) s.build(pads[Math.floor(r() * pads.length)], k); return; }
+    const t = s.towers[Math.floor(r() * s.towers.length)]; if (!t || t.level >= 4) return;
+    if (t.level < 3) { if (s.gold >= s.upgradeCost(t)) s.upgrade(t); } else if (s.gold >= s.upgradeCost(t)) s.branch(t, TOWERS[t.kind].branches[r() < 0.5 ? 0 : 1]);
+  } };
+}
+/** lives the casual bot should have left on global level g (the calibration target; worlds get harder smoothly) */
+export function targetLives(g: number) { return g <= 5 ? 17 : g <= 20 ? 16 - (g - 6) * (5 / 14) : 11 - (g - 21) * (3 / 9); }

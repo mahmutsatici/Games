@@ -345,6 +345,6 @@ export class Sim {
       return;
     }
     if (p.kind === 'cork' && br?.dotDps && e.alive) { e.dotDps = br.dotDps; e.dotT = br.dotT ?? 3; }
-    this.damage(e, p.dmg, p.kind === 'band', t.kind);
+    this.damage(e, p.dmg * (e.air ? TOWERS[t.kind].airFrac ?? 1 : 1), p.kind === 'band', t.kind);
   }
 }
