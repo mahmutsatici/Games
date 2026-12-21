@@ -25,8 +25,8 @@ Status from browser checks (Playwright via the game-qa skill) and the headless l
 ## Meta (`src/main.ts`, `src/game/save.ts`)
 
 - [x] verified: Title (attract mode), level select with stars/locks, skins shop (5 skins), pause, result screens render without console errors
-- [ ] not verified: Buying/equipping a skin through clicks persists after reload (`zipsucuk.save.v1`)
-- [ ] not verified: Level unlock chain across a full playthrough
+- [x] verified: Buying a skin by clicking deducts coins, equips it and persists after reload (`zipsucuk.save.v1`, browser, 2026-12); throwing, corrupt and wrong-typed saves do not crash and fall back or repair (headless test of `src/game/save.ts`)
+- [x] verified: Level unlock chain through all 20 levels, and a level finished earlier stays open (headless test of `levelOpen`); [ ] not verified: opening them by really playing
 - [ ] not verified: Daily reward (values in config, screen not built yet)
 
 ## Platform and ads (`src/platform/`, copied from ay-kargo)
