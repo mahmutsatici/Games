@@ -33,11 +33,11 @@ Status is based on reading the code (2026-11-04) and on browser/headless checks 
 ## Meta game (`src/main.ts`, `src/game/save.ts`)
 
 - [x] verified: Title (attract mode), map with world tabs and level road, briefing, garage, result, pause screens render
-- [x] verified: Garage shows 8 upgrades with costs; [ ] not verified: buying through clicks persists after reload
-- [ ] not verified: Save `aykargo.save.v1` survives reload; works when localStorage throws
-- [ ] not verified: Daily reward 7-day streak logic across real days
-- [ ] not verified: Stars per level and unlocking the next level/world in a full playthrough
-- [ ] not verified: Menu texts in all 8 languages (`src/i18n.ts`) look right on screen
+- [x] verified: Garage shows 8 upgrades with costs; [x] verified: buying through a click persists after reload (browser, 2026-12)
+- [x] verified: Save `aykargo.save.v1` survives reload; load, buy and persist do not crash when storage throws; a corrupt or partial save falls back to defaults (headless test of `src/game/save.ts`, 2026-12)
+- [x] verified: Daily reward 7-day streak (40 to 400, wraps to day 1), one claim per day, a missed day resets (headless test with a mocked clock); [ ] not verified: the daily screen on a real multi-day run
+- [x] verified: unlock chain across all 3 worlds and the endless unlock rule (headless test of `levelUnlocked` / `endlessUnlocked`); [ ] not verified: stars awarded by an actual full playthrough
+- [x] verified: Garage screen in all 8 languages (en, de, fr, es, pt, tr, ru, ja) shows no overflow or missing text (screenshots, 2026-12); [ ] not verified: the other screens (map, result, daily) in each language
 
 ## Platform and ads (`src/platform/`)
 
