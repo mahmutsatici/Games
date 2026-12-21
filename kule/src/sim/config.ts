@@ -25,7 +25,7 @@ export interface TowerBase {
 export type TargetMode = 'first' | 'last' | 'strong' | 'close';
 
 export const TOWERS: Record<TowerKind, TowerBase> = {
-  soldier: { cost: 100, dmg: 8, rate: 1.25, range: 2.5, ground: true, air: true, shot: 9, defaultTarget: 'first', branches: ['drumSquad', 'dartGun'] },
+  soldier: { cost: 100, dmg: 6, rate: 1.25, range: 2.5, ground: true, air: true, airFrac: 0.5, shot: 9, defaultTarget: 'first', branches: ['drumSquad', 'dartGun'] },
   catapult: { cost: 150, dmg: 14, rate: 0.5, range: 2.8, ground: true, air: false, shot: 0, splash: 0.9, splashFrac: 0.5, defaultTarget: 'first', branches: ['crane', 'slimeBlocks'] },
   bubble: { cost: 110, dmg: 3, rate: 1.6, range: 2.5, ground: true, air: true, shot: 6, slow: 0.45, slowT: 2.0, slowRadius: 0.6, defaultTarget: 'first', branches: ['giantBubble', 'foamMachine'] },
   band: { cost: 200, dmg: 55, rate: 0.4, range: 3.5, ground: true, air: true, airFrac: 0.1, shot: 18, ignoreArmor: true, defaultTarget: 'strong', branches: ['slingAce', 'tripleBand'] },
@@ -144,11 +144,11 @@ export const LEVEL_GEN = {
   /** per-level fine tuning of the budget (index g-1), 1 = neutral */
   levelMult: Array(30).fill(1) as number[],
   /** per-level enemy HP multiplier (index g-1), written by scripts/calibrate.ts */
-  levelHp: Array.from({ length: 30 }, (_, i) => (i === 29 ? 0.75 : 1)),
+  levelHp: Array.from({ length: 30 }, (_, i) => (i === 29 ? 0.5 : [17, 24, 25].includes(i) ? 0.75 : 1)),
   /** lowest economy a level may get (the calibration bot plays far better than a young player): levels 1-10 / later */
   goldFloor: [1.0, 0.9] as [number, number],
   /** per-level economy multiplier (index g-1), written by scripts/calibrate.ts */
-  levelGold: [1, 1, 1, 1, 2.396, 1.474, 1.722, 1.657, 1.722, 2.798, 1.865, 2.022, 1.865, 1.523, 2.149, 2.106, 2.852, 2.578, 1.982, 2.739, 2.237, 3.286, 2.377, 2.237, 2.911, 2.795, 2.149, 6.28, 4.827, 3.22] as number[],
+  levelGold: [1, 1, 1.533, 1.689, 3.144, 2.396, 2.217, 2.744, 2.132, 2.174, 2.149, 3.286, 2.684, 2.684, 12, 2.684, 2.578, 3.093, 3.864, 2.739, 3.156, 3.22, 3.786, 5.234, 2.684, 3.711, 3.864, 6.28, 4.827, 9.605] as number[],
   /** global level at which each enemy first appears */
   unlock: { bunny: 1, marble: 2, bat: 3, beetle: 5, robot: 7, clay: 9, king: 5 } as Record<EnemyKind, number>,
   primaryShare: 0.7,
