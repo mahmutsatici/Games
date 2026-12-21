@@ -274,11 +274,16 @@ function drawHud(s: Sim, dt: number) {
   if (aimBall) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.arc(lastPointer.x, lastPointer.y, ABILITIES.ball.radius * T, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
 }
 const lastPointer = { x: 640, y: 360 }; addEventListener('pointermove', e => { const p = toL(e); lastPointer.x = p.x; lastPointer.y = p.y; });
+/** a struck-through wing next to towers that barely hurt flyers (rubber band) */
+function weakAirMark(kind: TowerKind, x: number, y: number) {
+  if ((TOWERS[kind].airFrac ?? 1) >= 0.5) return;
+  ic('wing', x, y, 30, TOY.blue); ctx.strokeStyle = TOY.red.top; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 12, y + 12); ctx.lineTo(x + 12, y - 12); ctx.stroke();
+}
 /** radial menu around a pad: build (5 towers) or tower actions (upgrade / branches / sell / targeting) */
 function drawRadial(s: Sim, dt: number) {
   const R0 = radial!; R0.t += dt; const [px, py] = s.L.map.pads[R0.pad], cx = px * T, cy = py * T - 10, k = intro(R0.t, 0, 0.25), tw = s.pads[R0.pad];
   const items: { id: string; draw: (x: number, y: number) => void; cost: number; can: boolean; act: () => void; preview?: () => void }[] = [];
-  if (!tw) for (const kind of TOWER_KINDS) { const c = TOWERS[kind].cost; items.push({ id: kind, cost: c, can: s.gold >= c, draw: (x, y) => drawSprite(ctx, towerKey(kind, 1, null), x, y + 26, 0.42), act: () => { if (s.build(R0.pad, kind)) { radial = null; view.selPad = -1; view.placing = null; } }, preview: () => { view.placing = kind; } }); }
+  if (!tw) for (const kind of TOWER_KINDS) { const c = TOWERS[kind].cost; items.push({ id: kind, cost: c, can: s.gold >= c, draw: (x, y) => { drawSprite(ctx, towerKey(kind, 1, null), x, y + 26, 0.42); weakAirMark(kind, x + 22, y - 18); }, act: () => { if (s.build(R0.pad, kind)) { radial = null; view.selPad = -1; view.placing = null; } }, preview: () => { view.placing = kind; } }); }
   else {
     if (tw.level < 3) { const c = s.upgradeCost(tw); items.push({ id: 'up', cost: c, can: s.gold >= c, draw: (x, y) => { drawSprite(ctx, towerKey(tw.kind, tw.level + 1, null), x, y + 26, 0.42); ic('up', x + 20, y + 14, 26); }, act: () => { s.upgrade(tw); } }); }
     else if (tw.level === 3) for (const b of TOWERS[tw.kind].branches) { const c = s.upgradeCost(tw); items.push({ id: b, cost: c, can: s.gold >= c, draw: (x, y) => drawSprite(ctx, towerKey(tw.kind, 4, b), x, y + 26, 0.42), act: () => { s.branch(tw, b as BranchId); } }); }
